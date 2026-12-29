@@ -105,7 +105,8 @@ const grade1 = ["about","call","got","make","right","water","after","came","gree
 let words = gradeK.slice();
 let i = 0;
 let correct = 0;
-let answers = []; // track each answer for redo
+let answers = [];
+let wordTimes = [];
 let startTime = null;
 let timerInterval = null;
 let currentSetName = "Grade K";
@@ -161,23 +162,26 @@ function show() {
   updateLiveScore();
 }
 
+let wordStartTime = Date.now();
+
 function answer(isCorrect) {
   startTimer();
-  // Ensure answers array is long enough
+  const now = Date.now();
+  const timeTaken = now - (wordStartTime || now);
+  wordStartTime = now;
+
   while (answers.length <= i) answers.push(null);
+  while (wordTimes.length <= i) wordTimes.push(0);
+
   const previous = answers[i];
-  // Do not overwrite an existing miss
-  if (previous === false) {
-    // Keep the miss, just move forward
-    i++;
-    show();
-    return;
-  }
-  // Score it (new or replacing a correct)
-  if (previous === true) correct--; // undo old correct
+  const wasNew = (previous === null);
+
+  if (previous === true) correct--;
   answers[i] = isCorrect;
+  wordTimes[i] = timeTaken;
   if (isCorrect) correct++;
-  i++;
+
+  if (wasNew) i++;
   show();
 }
 
@@ -194,6 +198,15 @@ function finish(stoppedEarly) {
   const pct = answered ? Math.round((correct / answered) * 100) : 0;
 
   // Save analytics
+  const missedWords = [];
+  const wordDetails = [];
+  for (let idx = 0; idx < answers.length; idx++) {
+    if (answers[idx] === null) continue;
+    const w = words[idx];
+    const t = wordTimes[idx] || 0;
+    wordDetails.push({word: w, correct: answers[idx], time: t});
+    if (answers[idx] === false) missedWords.push(w);
+  }
   const session = {
     date: new Date().toLocaleString(),
     set: currentSetName,
@@ -202,7 +215,9 @@ function finish(stoppedEarly) {
     total: words.length,
     percent: pct,
     time: formatTime(elapsed),
-    stoppedEarly: stoppedEarly
+    stoppedEarly: stoppedEarly,
+    missedWords: missedWords,
+    wordDetails: wordDetails
   };
   const history = JSON.parse(localStorage.getItem('wordFlashHistory') || '[]');
   history.unshift(session);
@@ -226,6 +241,7 @@ function reset() {
   i = 0;
   correct = 0;
   answers = [];
+  wordTimes = [];
   startTime = null;
   clearInterval(timerInterval);
   timerEl.textContent = "0:00";
@@ -248,12 +264,67 @@ function showAnalytics() {
     analyticsList.innerHTML = "<p>No sessions yet. Complete a practice round to see history.</p>";
     return;
   }
-  analyticsList.innerHTML = history.map(s => `
-    <div class="session">
-      <strong>${s.date}</strong> — ${s.set}<br>
-      ${s.correct}/${s.answered} correct (${s.percent}%) • ${s.time}${s.stoppedEarly ? " • stopped early" : ""}
-    </div>
-  `).join('');
+  // Session table
+  let htmlOut = "<h3 style='margin:8px 0 4px;font-size:1rem;'>Sessions</h3>";
+  htmlOut += "<table style='width:100%;border-collapse:collapse;font-size:0.85rem;'>";
+  htmlOut += "<tr style='background:#f0f0f0;font-weight:bold;'><td>Date</td><td>Set</td><td>Score</td><td>%</td><td>Time</td></tr>";
+  history.forEach(s => {
+    htmlOut += `<tr style='border-bottom:1px solid #eee;'>
+      <td style='padding:4px;'>${s.date}</td>
+      <td>${s.set}</td>
+      <td>${s.correct}/${s.answered}</td>
+      <td>${s.percent}%</td>
+      <td>${s.time}${s.stoppedEarly ? " *" : ""}</td>
+    </tr>`;
+  });
+  htmlOut += "</table><p style='font-size:0.8rem;color:#666;'>* stopped early</p>";
+
+  // Accuracy & speed trend
+  const recent = history.slice(0, 8).reverse();
+  if (recent.length >= 2) {
+    htmlOut += "<h3 style='margin:12px 0 4px;font-size:1rem;'>Recent Trend</h3>";
+    htmlOut += "<p style='font-size:0.85rem;'>Accuracy: " + recent.map(s => s.percent + "%").join(" → ") + "</p>";
+    const avgTimes = recent.map(s => {
+      const secs = s.wordDetails ? Math.round(s.wordDetails.reduce((a,w)=>a+(w.time||0),0)/Math.max(1,s.wordDetails.length)/1000) : "-";
+      return secs + "s";
+    });
+    htmlOut += "<p style='font-size:0.85rem;'>Avg time/word: " + avgTimes.join(" → ") + "</p>";
+  }
+
+  // Most missed words
+  const missCount = {};
+  history.forEach(s => {
+    (s.missedWords || []).forEach(w => { missCount[w] = (missCount[w] || 0) + 1; });
+  });
+  const topMissed = Object.entries(missCount).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  if (topMissed.length) {
+    htmlOut += "<h3 style='margin:12px 0 4px;font-size:1rem;'>Most Missed Words</h3>";
+    htmlOut += "<ul style='font-size:0.9rem;text-align:left;padding-left:20px;'>";
+    topMissed.forEach(([w,c]) => htmlOut += `<li>${w} — missed ${c} time${c>1?"s":""}</li>`);
+    htmlOut += "</ul>";
+  }
+
+  // Slowest words (avg time)
+  const wordTimeMap = {};
+  history.forEach(s => {
+    (s.wordDetails || []).forEach(d => {
+      if (!wordTimeMap[d.word]) wordTimeMap[d.word] = {total:0, count:0};
+      wordTimeMap[d.word].total += d.time || 0;
+      wordTimeMap[d.word].count += 1;
+    });
+  });
+  const slowest = Object.entries(wordTimeMap)
+    .map(([w, v]) => ({word:w, avg: v.total/v.count}))
+    .sort((a,b)=>b.avg-a.avg)
+    .slice(0,5);
+  if (slowest.length) {
+    htmlOut += "<h3 style='margin:12px 0 4px;font-size:1rem;'>Top 5 Slowest Words (avg)</h3>";
+    htmlOut += "<ul style='font-size:0.9rem;text-align:left;padding-left:20px;'>";
+    slowest.forEach(s => htmlOut += `<li>${s.word} — ${Math.round(s.avg/1000)}s avg</li>`);
+    htmlOut += "</ul>";
+  }
+
+  analyticsList.innerHTML = htmlOut;
 }
 
 correctBtn.addEventListener('click', () => answer(true));
@@ -332,6 +403,7 @@ function shuffleWords() {
   i = 0;
   correct = 0;
   answers = [];
+  wordTimes = [];
   startTime = null;
   clearInterval(timerInterval);
   timerEl.textContent = "0:00";
