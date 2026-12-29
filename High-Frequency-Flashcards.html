@@ -68,21 +68,26 @@
   <div class="card-container">
     <div id="card">a</div>
   </div>
-  <div class="controls">
+  <div class="controls" style="display:flex;justify-content:center;gap:1.2rem;margin:0.6rem 0;">
     <button class="nav-btn" id="backBtn" title="Redo previous">◀</button>
     <button class="action-btn" id="missBtn">✗</button>
     <button class="action-btn" id="correctBtn">✓</button>
   </div>
-  <button id="startBtn" style="background:#27ae60;color:white;border:none;padding:0.7rem 1.6rem;border-radius:25px;font-size:1.1rem;margin:0.4rem;cursor:pointer;box-shadow:0 4px 12px rgba(39,174,96,0.4);">Start</button>
-  <button id="stopBtn">Stop & Score</button>
-  <button id="viewScoresBtn" style="background:#8e44ad;color:white;border:none;padding:0.5rem 1rem;border-radius:20px;font-size:0.95rem;margin:0.3rem;cursor:pointer;">View Scores</button>
-  <div class="grade-btns">
+  <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.5rem;margin:0.4rem 0 0.6rem;">
+    <button id="startBtn" style="background:#27ae60;color:white;border:none;padding:0.6rem 1.4rem;border-radius:22px;font-size:1rem;cursor:pointer;">Start</button>
+    <button id="stopBtn" style="background:#f39c12;color:white;border:none;padding:0.6rem 1.2rem;border-radius:22px;font-size:0.95rem;cursor:pointer;">Stop & Score</button>
+    <button id="viewScoresBtn" style="background:#8e44ad;color:white;border:none;padding:0.6rem 1.2rem;border-radius:22px;font-size:0.95rem;cursor:pointer;">View Scores</button>
+  </div>
+  <div class="grade-btns" style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.4rem;margin:0.3rem 0;">
     <button class="grade-btn active" id="btnK">Grade K</button>
     <button class="grade-btn" id="btn1">Grade 1</button>
     <button class="grade-btn" id="btnAll">All</button>
     <button class="grade-btn" id="shuffleBtn">Shuffle</button>
   </div>
-  <div class="hint">✓ = knows it &nbsp; ✗ = miss &nbsp; ◀ = redo previous<br>Stop anytime for current score</div>
+  <div class="hint" style="margin-top:0.4rem;font-size:0.85rem;color:#666;text-align:center;">
+    ✓ knows it &nbsp;•&nbsp; ✗ miss &nbsp;•&nbsp; ◀ redo<br>
+    Tap Start when ready &nbsp;•&nbsp; Stop anytime
+  </div>
 
   <div id="results">
     <h2>Session Complete!</h2>
@@ -94,10 +99,12 @@
 
   <div id="analytics">
     <h2>Performance History</h2>
-    <div id="analyticsList"></div>
-    <button id="backToPracticeBtn">Back to Practice</button>
-    <button id="exportCsvBtn">Export CSV</button>
-    <button id="clearAnalyticsBtn">Clear History</button>
+    <div id="analyticsList" style="overflow-x:auto;max-width:100%;"></div>
+    <div style="margin-top:1rem;display:flex;flex-wrap:wrap;gap:0.5rem;justify-content:center;">
+      <button id="backToPracticeBtn">Back to Practice</button>
+      <button id="exportCsvBtn">Export CSV</button>
+      <button id="clearAnalyticsBtn">Clear History</button>
+    </div>
   </div>
 
 <script>
