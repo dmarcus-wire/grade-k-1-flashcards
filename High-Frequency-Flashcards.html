@@ -73,6 +73,7 @@
     <button class="action-btn" id="missBtn">✗</button>
     <button class="action-btn" id="correctBtn">✓</button>
   </div>
+  <button id="startBtn" style="background:#27ae60;color:white;border:none;padding:0.7rem 1.6rem;border-radius:25px;font-size:1.1rem;margin:0.4rem;cursor:pointer;box-shadow:0 4px 12px rgba(39,174,96,0.4);">Start</button>
   <button id="stopBtn">Stop & Score</button>
   <button id="viewScoresBtn" style="background:#8e44ad;color:white;border:none;padding:0.5rem 1rem;border-radius:20px;font-size:0.95rem;margin:0.3rem;cursor:pointer;">View Scores</button>
   <div class="grade-btns">
@@ -163,12 +164,35 @@ function show() {
   updateLiveScore();
 }
 
-let wordStartTime = Date.now();
+let wordStartTime = null;
+let firstAnswer = true;
+
+let sessionStarted = false;
+
+document.getElementById("startBtn").addEventListener("click", () => {
+  if (sessionStarted) return;
+  sessionStarted = true;
+  startTimer();
+  wordStartTime = Date.now();
+  firstAnswer = false;
+  document.getElementById("startBtn").style.display = "none";
+  document.getElementById("card").style.borderColor = "#27ae60";
+});
 
 function answer(isCorrect) {
-  startTimer();
+  if (!sessionStarted) {
+    // Auto-start if they answer before hitting Start
+    sessionStarted = true;
+    startTimer();
+    wordStartTime = Date.now();
+    firstAnswer = false;
+    document.getElementById("startBtn").style.display = "none";
+  }
   const now = Date.now();
-  const timeTaken = now - (wordStartTime || now);
+  let timeTaken = 0;
+  if (wordStartTime) {
+    timeTaken = now - wordStartTime;
+  }
   wordStartTime = now;
 
   while (answers.length <= i) answers.push(null);
@@ -244,6 +268,11 @@ function reset() {
   answers = [];
   wordTimes = [];
   startTime = null;
+  wordStartTime = null;
+  firstAnswer = true;
+  sessionStarted = false;
+  document.getElementById('startBtn').style.display = 'inline-block';
+  document.getElementById('card').style.borderColor = '#3498db';
   clearInterval(timerInterval);
   timerEl.textContent = "0:00";
   results.style.display = 'none';
@@ -417,6 +446,11 @@ function shuffleWords() {
   answers = [];
   wordTimes = [];
   startTime = null;
+  wordStartTime = null;
+  firstAnswer = true;
+  sessionStarted = false;
+  document.getElementById('startBtn').style.display = 'inline-block';
+  document.getElementById('card').style.borderColor = '#3498db';
   clearInterval(timerInterval);
   timerEl.textContent = "0:00";
   show();
