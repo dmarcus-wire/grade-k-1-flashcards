@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>High-Frequency Word Flashcards</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: #eef6fb;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.8rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1 { font-size: 1.35rem; color: #2c3e50; margin-bottom: 0.3rem; text-align: center; }
+  .status-row { display: flex; gap: 1.2rem; margin-bottom: 0.6rem; font-weight: bold; font-size: 1rem; }
+  #progress { color: #444; }
+  #liveScore { color: #27ae60; }
+  #timer { color: #e67e22; }
+  .card-container { width: 90%; max-width: 400px; height: 230px; position: relative; margin: 0.6rem 0; }
+  #card {
+    width: 100%; height: 100%; background: white; border-radius: 20px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1); display: flex; align-items: center;
+    justify-content: center; font-size: 2.8rem; font-weight: 600; color: #111;
+    text-align: center; padding: 1rem; border: 4px solid #3498db; user-select: none;
+  }
+  .controls { display: flex; gap: 1rem; margin: 0.4rem 0 0.8rem; align-items: center; }
+  .action-btn, .nav-btn {
+    width: 68px; height: 68px; border-radius: 50%; border: none; font-size: 2rem;
+    cursor: pointer; color: white; box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+  }
+  .action-btn:active, .nav-btn:active { transform: scale(0.94); }
+  #missBtn { background: #e74c3c; }
+  #correctBtn { background: #27ae60; }
+  #backBtn { background: #95a5a6; font-size: 1.6rem; }
+  #stopBtn { background: #f39c12; width: auto; height: 42px; padding: 0 1.2rem; border-radius: 21px; font-size: 1rem; margin-top: 0.3rem; }
+  .grade-btns { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: center; margin: 0.4rem 0; }
+  .grade-btn, .small-btn { padding: 0.55rem 1rem; border-radius: 22px; border: none; font-size: 0.9rem; background: #ddd; color: #333; cursor: pointer; }
+  .grade-btn.active { background: #3498db; color: white; }
+  .hint { font-size: 0.85rem; color: #666; text-align: center; line-height: 1.4; margin-top: 0.3rem; }
+  #results, #analytics {
+    display: none; text-align: center; background: white; padding: 1.6rem; border-radius: 20px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1); width: 92%; max-width: 420px; max-height: 80vh; overflow-y: auto;
+  }
+  #results h2, #analytics h2 { font-size: 1.6rem; margin-bottom: 0.8rem; color: #2c3e50; }
+  #scoreText { font-size: 1.5rem; margin: 0.8rem 0; color: #27ae60; font-weight: bold; }
+  #timeText { font-size: 1.1rem; margin-bottom: 1.2rem; color: #555; }
+  #restartBtn, #viewAnalyticsBtn, #backToPracticeBtn, #clearAnalyticsBtn {
+    background: #3498db; color: white; border: none; padding: 0.7rem 1.4rem; border-radius: 22px; font-size: 1rem; cursor: pointer; margin: 0.3rem;
+  }
+  #clearAnalyticsBtn { background: #e74c3c; }
+  .session { text-align: left; padding: 0.6rem; border-bottom: 1px solid #eee; font-size: 0.9rem; }
+  .session strong { color: #2c3e50; }
+</style>
+</head>
+<body>
+  <h1>High-Frequency Words</h1>
+  <div class="status-row">
+    <span id="progress">1 / 50</span>
+    <span id="liveScore">0 correct</span>
+    <span id="timer">0:00</span>
+  </div>
+  <div class="card-container">
+    <div id="card">a</div>
+  </div>
+  <div class="controls">
+    <button class="nav-btn" id="backBtn" title="Redo previous">◀</button>
+    <button class="action-btn" id="missBtn">✗</button>
+    <button class="action-btn" id="correctBtn">✓</button>
+  </div>
+  <button id="stopBtn">Stop & Score</button>
+  <div class="grade-btns">
+    <button class="grade-btn active" id="btnK">Grade K</button>
+    <button class="grade-btn" id="btn1">Grade 1</button>
+    <button class="grade-btn" id="btnAll">All</button>
+    <button class="grade-btn" id="shuffleBtn">Shuffle</button>
+  </div>
+  <div class="hint">✓ = knows it &nbsp; ✗ = miss &nbsp; ◀ = redo previous<br>Stop anytime for current score</div>
+
+  <div id="results">
+    <h2>Session Complete!</h2>
+    <div id="scoreText">0 / 0</div>
+    <div id="timeText">Time: 0:00</div>
+    <button id="restartBtn">Practice Again</button>
+    <button id="viewAnalyticsBtn">View History</button>
+  </div>
+
+  <div id="analytics">
+    <h2>Performance History</h2>
+    <div id="analyticsList"></div>
+    <button id="backToPracticeBtn">Back to Practice</button>
+    <button id="exportCsvBtn">Export CSV</button>
+    <button id="clearAnalyticsBtn">Clear History</button>
+  </div>
+
+<script>
+const gradeK = ["a","can","have","little","that","were","all","did","he","look","the","what","am","do","her","of","then","when","and","down","him","on","there","with","as","for","his","out","they","you","at","girl","I","said","to","be","go","in","see","up","boy","had","is","she","was","but","has","it","some","we"];
+const grade1 = ["about","call","got","make","right","water","after","came","green","me","saw","way","an","come","help","my","six","well","any","could","here","no","sleep","went","are","day","how","now","take","where","around","don't","if","old","their","will","ask","every","into","one","them","would","away","five","its","or","this","yellow","before","four","jump","over","too","yes","big","from","just","pretty","two","your","blue","get","know","put","very","brown","going","like","red","walk","by","good","long","ride","want"];
+
+let words = gradeK.slice();
+let i = 0;
+let correct = 0;
+let answers = []; // track each answer for redo
+let startTime = null;
+let timerInterval = null;
+let currentSetName = "Grade K";
+
+const card = document.getElementById('card');
+const progress = document.getElementById('progress');
+const liveScore = document.getElementById('liveScore');
+const timerEl = document.getElementById('timer');
+const missBtn = document.getElementById('missBtn');
+const correctBtn = document.getElementById('correctBtn');
+const backBtn = document.getElementById('backBtn');
+const stopBtn = document.getElementById('stopBtn');
+const btnK = document.getElementById('btnK');
+const btn1 = document.getElementById('btn1');
+const btnAll = document.getElementById('btnAll');
+const results = document.getElementById('results');
+const analytics = document.getElementById('analytics');
+const scoreText = document.getElementById('scoreText');
+const timeText = document.getElementById('timeText');
+const restartBtn = document.getElementById('restartBtn');
+const viewAnalyticsBtn = document.getElementById('viewAnalyticsBtn');
+const backToPracticeBtn = document.getElementById('backToPracticeBtn');
+const clearAnalyticsBtn = document.getElementById('clearAnalyticsBtn');
+const analyticsList = document.getElementById('analyticsList');
+
+function formatTime(ms) {
+  const totalSec = Math.floor(ms / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+
+function startTimer() {
+  if (startTime) return;
+  startTime = Date.now();
+  timerInterval = setInterval(() => {
+    timerEl.textContent = formatTime(Date.now() - startTime);
+  }, 1000);
+}
+
+function updateLiveScore() {
+  const answered = answers.filter(a => a !== null).length;
+  liveScore.textContent = correct + " correct";
+}
+
+function show() {
+  if (i >= words.length) {
+    finish(false);
+    return;
+  }
+  card.textContent = words[i];
+  progress.textContent = (i + 1) + " / " + words.length;
+  updateLiveScore();
+}
+
+function answer(isCorrect) {
+  startTimer();
+  // Ensure answers array is long enough
+  while (answers.length <= i) answers.push(null);
+  const previous = answers[i];
+  // Do not overwrite an existing miss
+  if (previous === false) {
+    // Keep the miss, just move forward
+    i++;
+    show();
+    return;
+  }
+  // Score it (new or replacing a correct)
+  if (previous === true) correct--; // undo old correct
+  answers[i] = isCorrect;
+  if (isCorrect) correct++;
+  i++;
+  show();
+}
+
+function redoPrevious() {
+  if (i === 0) return;
+  i--;
+  show();
+}
+
+function finish(stoppedEarly) {
+  clearInterval(timerInterval);
+  const elapsed = startTime ? Date.now() - startTime : 0;
+  const answered = answers.filter(a => a !== null).length;
+  const pct = answered ? Math.round((correct / answered) * 100) : 0;
+
+  // Save analytics
+  const session = {
+    date: new Date().toLocaleString(),
+    set: currentSetName,
+    correct: correct,
+    answered: answered,
+    total: words.length,
+    percent: pct,
+    time: formatTime(elapsed),
+    stoppedEarly: stoppedEarly
+  };
+  const history = JSON.parse(localStorage.getItem('wordFlashHistory') || '[]');
+  history.unshift(session);
+  if (history.length > 50) history.pop();
+  localStorage.setItem('wordFlashHistory', JSON.stringify(history));
+
+  // Hide practice UI
+  document.querySelector('.card-container').style.display = 'none';
+  document.querySelector('.controls').style.display = 'none';
+  document.querySelector('.grade-btns').style.display = 'none';
+  document.querySelector('.hint').style.display = 'none';
+  stopBtn.style.display = 'none';
+  document.querySelector('.status-row').style.display = 'none';
+
+  scoreText.textContent = correct + " / " + answered + " correct (" + pct + "%)";
+  timeText.textContent = "Time: " + formatTime(elapsed) + (stoppedEarly ? " (stopped early)" : "");
+  results.style.display = 'block';
+}
+
+function reset() {
+  i = 0;
+  correct = 0;
+  answers = [];
+  startTime = null;
+  clearInterval(timerInterval);
+  timerEl.textContent = "0:00";
+  results.style.display = 'none';
+  analytics.style.display = 'none';
+  document.querySelector('.card-container').style.display = 'block';
+  document.querySelector('.controls').style.display = 'flex';
+  document.querySelector('.grade-btns').style.display = 'flex';
+  document.querySelector('.hint').style.display = 'block';
+  stopBtn.style.display = 'inline-block';
+  document.querySelector('.status-row').style.display = 'flex';
+  show();
+}
+
+function showAnalytics() {
+  results.style.display = 'none';
+  analytics.style.display = 'block';
+  const history = JSON.parse(localStorage.getItem('wordFlashHistory') || '[]');
+  if (history.length === 0) {
+    analyticsList.innerHTML = "<p>No sessions yet. Complete a practice round to see history.</p>";
+    return;
+  }
+  analyticsList.innerHTML = history.map(s => `
+    <div class="session">
+      <strong>${s.date}</strong> — ${s.set}<br>
+      ${s.correct}/${s.answered} correct (${s.percent}%) • ${s.time}${s.stoppedEarly ? " • stopped early" : ""}
+    </div>
+  `).join('');
+}
+
+correctBtn.addEventListener('click', () => answer(true));
+missBtn.addEventListener('click', () => answer(false));
+backBtn.addEventListener('click', redoPrevious);
+stopBtn.addEventListener('click', () => finish(true));
+
+btnK.addEventListener('click', () => { words = gradeK.slice(); currentSetName = "Grade K"; reset(); setActive(btnK); });
+btn1.addEventListener('click', () => { words = grade1.slice(); currentSetName = "Grade 1"; reset(); setActive(btn1); });
+btnAll.addEventListener('click', () => { words = gradeK.concat(grade1); currentSetName = "All Words"; reset(); setActive(btnAll); });
+
+function setActive(btn) {
+  document.querySelectorAll('.grade-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+restartBtn.addEventListener('click', reset);
+viewAnalyticsBtn.addEventListener('click', showAnalytics);
+backToPracticeBtn.addEventListener('click', reset);
+clearAnalyticsBtn.addEventListener('click', () => {
+  if (confirm("Clear all practice history?")) {
+    localStorage.removeItem('wordFlashHistory');
+    showAnalytics();
+  }
+});
+
+// Swipe support
+let touchStartX = 0;
+card.addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].screenX; }, {passive: true});
+card.addEventListener('touchend', e => {
+  const diff = e.changedTouches[0].screenX - touchStartX;
+  if (diff > 70) answer(true);
+  else if (diff < -70) answer(false);
+});
+
+
+function exportCSV() {
+  const history = JSON.parse(localStorage.getItem('wordFlashHistory') || '[]');
+  if (history.length === 0) {
+    alert("No practice history to export yet.");
+    return;
+  }
+  let csv = "Date,Set,Correct,Answered,Total in Set,Percent,Time,Stopped Early\n";
+  history.forEach(s => {
+    const row = [
+      '"' + (s.date || "") + '"',
+      '"' + (s.set || "") + '"',
+      s.correct || 0,
+      s.answered || 0,
+      s.total || 0,
+      s.percent || 0,
+      '"' + (s.time || "") + '"',
+      s.stoppedEarly ? "Yes" : "No"
+    ].join(",");
+    csv += row + "\n";
+  });
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "Word-Practice-History.csv";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById("exportCsvBtn").addEventListener("click", exportCSV);
+
+
+function shuffleWords() {
+  for (let j = words.length - 1; j > 0; j--) {
+    const k = Math.floor(Math.random() * (j + 1));
+    [words[j], words[k]] = [words[k], words[j]];
+  }
+  i = 0;
+  correct = 0;
+  answers = [];
+  startTime = null;
+  clearInterval(timerInterval);
+  timerEl.textContent = "0:00";
+  show();
+}
+
+document.getElementById("shuffleBtn").addEventListener("click", shuffleWords);
+
+show();
+</script>
+</body>
+</html>
