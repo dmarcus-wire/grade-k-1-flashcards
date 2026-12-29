@@ -74,6 +74,7 @@
     <button class="action-btn" id="correctBtn">✓</button>
   </div>
   <button id="stopBtn">Stop & Score</button>
+  <button id="viewScoresBtn" style="background:#8e44ad;color:white;border:none;padding:0.5rem 1rem;border-radius:20px;font-size:0.95rem;margin:0.3rem;cursor:pointer;">View Scores</button>
   <div class="grade-btns">
     <button class="grade-btn active" id="btnK">Grade K</button>
     <button class="grade-btn" id="btn1">Grade 1</button>
@@ -331,6 +332,7 @@ correctBtn.addEventListener('click', () => answer(true));
 missBtn.addEventListener('click', () => answer(false));
 backBtn.addEventListener('click', redoPrevious);
 stopBtn.addEventListener('click', () => finish(true));
+document.getElementById("viewScoresBtn").addEventListener("click", showAnalytics);
 
 btnK.addEventListener('click', () => { words = gradeK.slice(); currentSetName = "Grade K"; reset(); setActive(btnK); });
 btn1.addEventListener('click', () => { words = grade1.slice(); currentSetName = "Grade 1"; reset(); setActive(btn1); });
@@ -343,7 +345,17 @@ function setActive(btn) {
 
 restartBtn.addEventListener('click', reset);
 viewAnalyticsBtn.addEventListener('click', showAnalytics);
-backToPracticeBtn.addEventListener('click', reset);
+backToPracticeBtn.addEventListener('click', () => {
+  analytics.style.display = 'none';
+  results.style.display = 'none';
+  document.querySelector('.card-container').style.display = 'block';
+  document.querySelector('.controls').style.display = 'flex';
+  document.querySelector('.grade-btns').style.display = 'flex';
+  document.querySelector('.hint').style.display = 'block';
+  stopBtn.style.display = 'inline-block';
+  document.querySelector('.status-row').style.display = 'flex';
+  document.getElementById('viewScoresBtn').style.display = 'inline-block';
+});
 clearAnalyticsBtn.addEventListener('click', () => {
   if (confirm("Clear all practice history?")) {
     localStorage.removeItem('wordFlashHistory');
