@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Word Practice</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<link href="https://fonts.cdnfonts.com/css/opendyslexic" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @keyframes bounce-in { 0% { transform: scale(0.8); opacity: 0; } 50% { transform: scale(1.05); } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes celebrate { 0% { transform: scale(1); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  .letter { display: inline-block; transition: all 0.15s; padding: 0 2px; border-radius: 6px; }
+  .letter.highlight { background: #fde047; transform: scale(1.2); }
+  .chunk { transition: background 0.2s; }
+  .celebrate { animation: celebrate 0.4s ease; }
+</style>
+</head>
+<body class="bg-gradient-to-b from-sky-100 to-indigo-100 min-h-screen flex flex-col items-center p-4 font-sans">
+
+  <h1 class="text-3xl font-bold text-indigo-700 mt-2 mb-1">Word Practice</h1>
+  
+  <!-- Teacher tools -->
+  <div class="flex justify-center mb-2">
+    <button id="manageListsBtn" class="bg-slate-600 text-white text-sm px-4 py-1.5 rounded-full shadow-sm">Manage Word Lists</button>
+  </div>
+
+  <!-- Font selector -->
+  <div class="flex justify-center mb-2">
+    <label class="text-slate-600 text-sm mr-2 self-center">Font:</label>
+    <select id="fontSelect" class="border rounded-lg px-2 py-1 bg-white text-sm">
+      <option value="system">Default</option>
+      <option value="dyslexic">Dyslexia-friendly</option>
+      <option value="comic">Comic Sans</option>
+      <option value="arial">Arial</option>
+      <option value="verdana">Verdana</option>
+    </select>
+  </div>
+
+  <!-- Teacher & Student selectors -->
+  <div class="flex flex-wrap justify-center gap-3 mb-3 text-sm">
+    <div class="flex items-center gap-1">
+      <label class="text-slate-600">Teacher:</label>
+      <select id="teacherSelect" class="border rounded-lg px-2 py-1 bg-white"></select>
+      <input id="newTeacher" type="text" placeholder="New teacher" class="border rounded-lg px-2 py-1 w-28 hidden">
+      <button id="addTeacherBtn" class="text-indigo-600 text-xs underline">+ Add</button>
+    </div>
+    <div class="flex items-center gap-1">
+      <label class="text-slate-600">Student:</label>
+      <select id="studentSelect" class="border rounded-lg px-2 py-1 bg-white"></select>
+      <input id="newStudent" type="text" placeholder="New student" class="border rounded-lg px-2 py-1 w-28 hidden">
+      <button id="addStudentBtn" class="text-indigo-600 text-xs underline">+ Add</button>
+    </div>
+  </div>
+
+  <div class="flex gap-4 text-lg font-medium mb-2">
+    <span id="progress" class="text-indigo-600">1 / 50</span>
+    <span id="liveScore" class="text-emerald-600">0 correct</span>
+    <span id="timer" class="text-amber-600">0:00</span>
+  </div>
+
+  <!-- Progress bar -->
+  <div class="w-full max-w-xs h-3 bg-white rounded-full overflow-hidden mb-3 shadow-inner">
+    <div id="progressBar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+  </div>
+
+  <div class="bg-white rounded-3xl shadow-xl p-6 w-full max-w-sm mb-4">
+    <div id="card" class="text-6xl font-bold text-center text-slate-800 min-h-[120px] flex items-center justify-center select-none">a</div>
+  </div>
+
+  <div class="flex gap-4 mb-3">
+    <button id="backBtn" class="w-16 h-16 bg-slate-300 hover:bg-slate-400 text-3xl rounded-full shadow-md active:scale-95 transition">◀</button>
+    <button id="missBtn" class="w-20 h-20 bg-rose-500 hover:bg-rose-600 text-white text-4xl rounded-full shadow-lg active:scale-95 transition">✗</button>
+    <button id="correctBtn" class="w-20 h-20 bg-emerald-500 hover:bg-emerald-600 text-white text-4xl rounded-full shadow-lg active:scale-95 transition">✓</button>
+  </div>
+
+  <div class="flex flex-wrap justify-center gap-2 mb-3">
+    <button id="startBtn" class="bg-emerald-500 hover:bg-emerald-600 text-white px-6 py-3 rounded-full text-lg font-semibold shadow-md active:scale-95">Start</button>
+    <button id="stopBtn" class="bg-amber-500 hover:bg-amber-600 text-white px-5 py-3 rounded-full font-medium shadow-md active:scale-95">Stop & Score</button>
+    <button id="viewScoresBtn" class="bg-violet-500 hover:bg-violet-600 text-white px-5 py-3 rounded-full font-medium shadow-md active:scale-95">View Scores</button>
+  </div>
+
+  <div id="gradeBtns" class="flex flex-wrap justify-center gap-2 mb-2"></div>
+
+  <p class="text-sm text-slate-500 text-center mt-1">✓ knows it • ✗ miss • ◀ redo<br>Tap Start when ready</p>
+
+  <!-- Results -->
+  <div id="results" class="hidden mt-4 bg-white rounded-3xl shadow-xl p-6 w-full max-w-sm text-center">
+    <h2 class="text-2xl font-bold text-indigo-700 mb-2">Great Job!</h2>
+    <div id="scoreText" class="text-xl font-semibold text-slate-700">0 / 0</div>
+    <div id="timeText" class="text-slate-500 mb-4">Time: 0:00</div>
+    <button id="restartBtn" class="bg-indigo-500 text-white px-6 py-3 rounded-full font-medium shadow-md mr-2">Practice Again</button>
+    <button id="viewAnalyticsBtn" class="bg-violet-500 text-white px-6 py-3 rounded-full font-medium shadow-md">View History</button>
+  </div>
+
+  <!-- Analytics -->
+  <div id="analytics" class="hidden mt-4 bg-white rounded-3xl shadow-xl p-6 w-full max-w-sm">
+    <h2 class="text-2xl font-bold text-indigo-700 text-center mb-3">Performance History</h2>
+    <div id="analyticsList" class="text-sm overflow-x-auto"></div>
+    <div class="mt-4 flex flex-col items-center gap-2">
+      <button id="backToPracticeBtn" class="bg-indigo-500 text-white px-6 py-3 rounded-full font-medium shadow-md min-w-[180px]">Back to Practice</button>
+      <div class="flex gap-2 flex-wrap justify-center">
+        <button id="drillBtn" class="bg-orange-500 text-white px-5 py-2.5 rounded-full font-medium shadow-md">Drill Missed & Slow</button>
+        <button id="exportCsvBtn" class="bg-slate-500 text-white px-5 py-2.5 rounded-full font-medium shadow-md">Export CSV</button>
+      </div>
+      <button id="clearAnalyticsBtn" class="bg-rose-500 text-white px-5 py-2.5 rounded-full font-medium shadow-md">Clear History</button>
+    </div>
+  </div>
+
+<!-- Manage Lists Modal -->
+<div id="manageModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5">
+    <h2 class="text-xl font-bold text-indigo-700 mb-3">Manage Word Lists</h2>
+    
+    <div class="mb-3">
+      <label class="text-sm text-slate-600">Select list:</label>
+      <select id="manageListSelect" class="w-full border rounded-lg px-2 py-1.5 mt-1"></select>
+    </div>
+    
+    <div class="mb-3">
+      <label class="text-sm text-slate-600">Words (one per line, use hyphens for sound breaks):</label>
+      <textarea id="manageWords" class="w-full border rounded-lg px-2 py-1.5 mt-1 h-40 text-sm font-mono"></textarea>
+    </div>
+    
+    <div class="flex flex-wrap gap-2 mb-3">
+      <button id="saveListBtn" class="bg-emerald-500 text-white px-4 py-2 rounded-full text-sm">Save List</button>
+      <button id="newListBtn" class="bg-indigo-500 text-white px-4 py-2 rounded-full text-sm">New List</button>
+      <button id="deleteListBtn" class="bg-rose-500 text-white px-4 py-2 rounded-full text-sm">Delete List</button>
+    </div>
+    
+    <div class="border-t pt-3 mb-3">
+      <label class="text-sm text-slate-600 block mb-1">Create a list from a photo:</label>
+      <button id="takePhotoBtn" class="bg-sky-500 text-white px-4 py-2 rounded-full text-sm">Take Photo</button>
+      <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden">
+      <div id="ocrStatus" class="text-xs text-slate-500 mt-1"></div>
+    </div>
+    
+    <button id="closeManageBtn" class="w-full bg-slate-200 py-2 rounded-full text-sm">Close</button>
+  </div>
+</div>
+
+<script>
+// ============================================
+// WORD LISTS - Easy for teachers to edit
+// ============================================
+// To add a new group (grade, unit, theme, etc.):
+//   1. Copy one of the blocks below.
+//   2. Change the name in quotes (e.g. "Grade 2").
+//   3. Put your words inside the brackets.
+// A button will automatically appear for each group.
+//
+// SOUND BREAKS (optional):
+//   Write a word with hyphens where you want it split for sounding out.
+//   Example: "c-an" will show as two chunks: c  an
+//   "th-e" shows as th  e
+//   Regular words like "cat" still work normally.
+// ============================================
+
+const wordLists = {
+  "Grade K": [
+    "a", "can", "have", "little", "that", "were",
+    "all", "did", "he", "look", "the", "what",
+    "am", "do", "her", "of", "then", "when",
+    "and", "down", "him", "on", "there", "with",
+    "as", "for", "his", "out", "they", "you",
+    "at", "girl", "I", "said", "to",
+    "be", "go", "in", "see", "up",
+    "boy", "had", "is", "she", "was",
+    "but", "has", "it", "some", "we"
+  ],
+
+  "Grade 1": [
+    "about", "call", "got", "make", "right", "water",
+    "after", "came", "green", "me", "saw", "way",
+    "an", "come", "help", "my", "six", "well",
+    "any", "could", "here", "no", "sleep", "went",
+    "are", "day", "how", "now", "take", "where",
+    "around", "don't", "if", "old", "their", "will",
+    "ask", "every", "into", "one", "them", "would",
+    "away", "five", "its", "or", "this", "yellow",
+    "before", "four", "jump", "over", "too", "yes",
+    "big", "from", "just", "pretty", "two", "your",
+    "blue", "get", "know", "put", "very",
+    "brown", "going", "like", "red", "walk",
+    "by", "good", "long", "ride", "want"
+  ]
+};
+
+// ============================================
+// END OF WORD LISTS
+// ============================================
+
+// Load saved lists or use defaults
+function loadWordLists() {
+  const saved = localStorage.getItem("customWordLists");
+  if (saved) {
+    try { return JSON.parse(saved); } catch(e) {}
+  }
+  return wordLists;
+}
+function saveWordLists(lists) {
+  localStorage.setItem("customWordLists", JSON.stringify(lists));
+  // Refresh buttons
+  location.reload();
+}
+let activeLists = loadWordLists();
+
+// Simple tactile click sound using Web Audio API
+let audioCtx;
+function playClick() {
+  try {
+    if (navigator.vibrate) navigator.vibrate([40, 20, 40]);
+  } catch(e) {}
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.05);
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.08);
+  } catch(e) {}
+}
+
+
+// Font switching
+const fontSelect = document.getElementById("fontSelect");
+const savedFont = localStorage.getItem("preferredFont") || "system";
+fontSelect.value = savedFont;
+applyFont(savedFont);
+
+fontSelect.addEventListener("change", () => {
+  applyFont(fontSelect.value);
+  localStorage.setItem("preferredFont", fontSelect.value);
+});
+
+function applyFont(choice) {
+  const card = document.getElementById("card");
+  if (choice === "dyslexic") {
+    card.style.fontFamily = "'OpenDyslexic', sans-serif";
+    card.style.letterSpacing = "0.05em";
+  } else if (choice === "comic") {
+    card.style.fontFamily = "'Comic Sans MS', 'Comic Sans', cursive";
+    card.style.letterSpacing = "normal";
+  } else if (choice === "arial") {
+    card.style.fontFamily = "Arial, Helvetica, sans-serif";
+    card.style.letterSpacing = "normal";
+  } else if (choice === "verdana") {
+    card.style.fontFamily = "Verdana, Geneva, sans-serif";
+    card.style.letterSpacing = "normal";
+  } else {
+    card.style.fontFamily = "";
+    card.style.letterSpacing = "normal";
+  }
+}
+
+// Teacher & Student name management
+function loadNames(key) {
+  return JSON.parse(localStorage.getItem(key) || "[]").sort((a,b) => a.localeCompare(b));
+}
+function saveNames(key, list) {
+  localStorage.setItem(key, JSON.stringify([...new Set(list)].sort((a,b) => a.localeCompare(b))));
+}
+function populateSelect(selectId, names, placeholder) {
+  const sel = document.getElementById(selectId);
+  sel.innerHTML = `<option value="">${placeholder}</option>` + names.map(n => `<option value="${n}">${n}</option>`).join("");
+}
+function setupNameControls(type) {
+  const selectId = type + "Select";
+  const inputId = "new" + type.charAt(0).toUpperCase() + type.slice(1);
+  const btnId = "add" + type.charAt(0).toUpperCase() + type.slice(1) + "Btn";
+  const key = type + "Names";
+  const names = loadNames(key);
+  populateSelect(selectId, names, type === "teacher" ? "Select teacher" : "Select student");
+  document.getElementById(btnId).addEventListener("click", () => {
+    const input = document.getElementById(inputId);
+    input.classList.toggle("hidden");
+    if (!input.classList.contains("hidden")) input.focus();
+  });
+  document.getElementById(inputId).addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      const val = e.target.value.trim();
+      if (val) {
+        const list = loadNames(key);
+        if (!list.includes(val)) list.push(val);
+        saveNames(key, list);
+        populateSelect(selectId, loadNames(key), type === "teacher" ? "Select teacher" : "Select student");
+        document.getElementById(selectId).value = val;
+      }
+      e.target.value = "";
+      e.target.classList.add("hidden");
+    }
+  });
+}
+setupNameControls("teacher");
+setupNameControls("student");
+
+
+let words = Object.values(activeLists)[0].slice();
+let i = 0;
+let correct = 0;
+let answers = [];
+let wordTimes = [];
+let startTime = null;
+let timerInterval = null;
+let currentSetName = Object.keys(activeLists)[0];
+let wordStartTime = null;
+let firstAnswer = true;
+let sessionStarted = false;
+
+const card = document.getElementById('card');
+const progress = document.getElementById('progress');
+const progressBar = document.getElementById('progressBar');
+const liveScore = document.getElementById('liveScore');
+const timerEl = document.getElementById('timer');
+const results = document.getElementById('results');
+const analytics = document.getElementById('analytics');
+const analyticsList = document.getElementById('analyticsList');
+
+function formatTime(ms) {
+  const totalSec = Math.floor(ms / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+
+function startTimer() {
+  if (startTime) return;
+  startTime = Date.now();
+  timerInterval = setInterval(() => {
+    timerEl.textContent = formatTime(Date.now() - startTime);
+  }, 1000);
+}
+
+function updateLiveScore() {
+  liveScore.textContent = correct + " correct";
+  const pct = words.length ? Math.round((i / words.length) * 100) : 0;
+  progressBar.style.width = pct + "%";
+}
+
+function show() {
+  if (i >= words.length) { finish(false); return; }
+  const raw = words[i];
+  // Support sound breaks written as "c-an" or "th-e"
+  const chunks = raw.includes("-") ? raw.split("-") : [raw];
+  card.innerHTML = chunks.map(chunk => 
+    `<span class="chunk inline-block mx-1">${chunk.split("").map(l => `<span class="letter">${l}</span>`).join("")}</span>`
+  ).join("");
+  card.classList.remove("celebrate");
+  progress.textContent = (i + 1) + " / " + words.length;
+  updateLiveScore();
+}
+
+document.getElementById("startBtn").addEventListener("click", () => {
+  if (sessionStarted) return;
+  sessionStarted = true;
+  startTimer();
+  wordStartTime = Date.now();
+  firstAnswer = false;
+  document.getElementById("startBtn").classList.add("hidden");
+  card.classList.add("ring-4", "ring-emerald-300");
+});
+
+function answer(isCorrect) {
+  if (!sessionStarted) {
+    sessionStarted = true;
+    startTimer();
+    wordStartTime = Date.now();
+    firstAnswer = false;
+    document.getElementById("startBtn").classList.add("hidden");
+  }
+  const now = Date.now();
+  let timeTaken = wordStartTime ? now - wordStartTime : 0;
+  wordStartTime = now;
+
+  while (answers.length <= i) answers.push(null);
+  while (wordTimes.length <= i) wordTimes.push(0);
+
+  const previous = answers[i];
+  const wasNew = (previous === null);
+  if (previous === true) correct--;
+  answers[i] = isCorrect;
+  wordTimes[i] = timeTaken;
+  if (isCorrect) {
+    correct++;
+    card.classList.add("celebrate");
+  }
+  if (wasNew) i++;
+  show();
+}
+
+function redoPrevious() {
+  if (i === 0) return;
+  i--;
+  if (answers[i] === true) correct--;
+  answers[i] = null;
+  show();
+}
+
+function finish(stoppedEarly) {
+  clearInterval(timerInterval);
+  const elapsed = startTime ? Date.now() - startTime : 0;
+  const answered = answers.filter(a => a !== null).length;
+  const pct = answered ? Math.round((correct / answered) * 100) : 0;
+
+  const missedWords = [];
+  const wordDetails = [];
+  for (let idx = 0; idx < answers.length; idx++) {
+    if (answers[idx] === null) continue;
+    wordDetails.push({word: words[idx], correct: answers[idx], time: wordTimes[idx] || 0});
+    if (answers[idx] === false) missedWords.push(words[idx]);
+  }
+  const session = {
+    date: new Date().toLocaleString(),
+    teacher: document.getElementById("teacherSelect").value || "",
+    student: document.getElementById("studentSelect").value || "",
+    set: currentSetName,
+    correct, answered, total: words.length, percent: pct,
+    time: formatTime(elapsed), stoppedEarly, missedWords, wordDetails
+  };
+  const history = JSON.parse(localStorage.getItem('wordFlashHistory') || '[]');
+  history.unshift(session);
+  if (history.length > 50) history.pop();
+  localStorage.setItem('wordFlashHistory', JSON.stringify(history));
+
+  document.querySelector('.bg-white.rounded-3xl.shadow-xl.p-6.w-full.max-w-sm.mb-4').classList.add('hidden');
+  document.getElementById('startBtn').closest('div').classList.add('hidden');
+  document.getElementById('gradeBtns').classList.add('hidden');
+  document.querySelector('p.text-sm').classList.add('hidden');
+  document.getElementById('stopBtn').classList.add('hidden');
+  document.querySelector('.flex.gap-4.mb-3').classList.add('hidden');
+  document.querySelector('.flex.gap-4.text-lg').classList.add('hidden');
+  document.querySelector('.w-full.max-w-xs').classList.add('hidden');
+
+  document.getElementById('scoreText').textContent = correct + " / " + answered + " correct (" + pct + "%)";
+  document.getElementById('timeText').textContent = "Time: " + formatTime(elapsed) + (stoppedEarly ? " (stopped early)" : "");
+  results.classList.remove('hidden');
+}
+
+function reset() {
+  i = 0; correct = 0; answers = []; wordTimes = [];
+  startTime = null; wordStartTime = null; firstAnswer = true; sessionStarted = false;
+  clearInterval(timerInterval);
+  timerEl.textContent = "0:00";
+  document.getElementById('startBtn').classList.remove('hidden');
+  card.classList.remove('ring-4', 'ring-emerald-300');
+  results.classList.add('hidden');
+  analytics.classList.add('hidden');
+  document.querySelector('.bg-white.rounded-3xl.shadow-xl.p-6.w-full.max-w-sm.mb-4').classList.remove('hidden');
+  document.getElementById('startBtn').closest('div').classList.remove('hidden');
+  document.getElementById('gradeBtns').classList.remove('hidden');
+  document.querySelector('p.text-sm').classList.remove('hidden');
+  document.getElementById('stopBtn').classList.remove('hidden');
+  document.querySelector('.flex.gap-4.mb-3').classList.remove('hidden');
+  document.querySelector('.flex.gap-4.text-lg').classList.remove('hidden');
+  document.querySelector('.w-full.max-w-xs').classList.remove('hidden');
+  show();
+}
+
+function showAnalytics() {
+  results.classList.add('hidden');
+  analytics.classList.remove('hidden');
+  const history = JSON.parse(localStorage.getItem('wordFlashHistory') || '[]');
+  if (!history.length) {
+    analyticsList.innerHTML = "<p class='text-center text-slate-500'>No sessions yet. Complete a practice round to see history.</p>";
+    return;
+  }
+  let htmlOut = "<h3 class='font-semibold text-indigo-700 mb-1'>Sessions</h3>";
+  htmlOut += "<table class='w-full text-xs border-collapse'><tr class='bg-slate-100'><th class='p-1 text-left'>Date</th><th>Student</th><th>Set</th><th>Score</th><th>%</th><th>Time</th></tr>";
+  history.forEach(s => {
+    htmlOut += `<tr class='border-b'><td class='p-1'>${s.date}</td><td>${s.student||'-'}</td><td>${s.set}</td><td>${s.correct}/${s.answered}</td><td>${s.percent}%</td><td>${s.time}${s.stoppedEarly?' *':''}</td></tr>`;
+  });
+  htmlOut += "</table><p class='text-xs text-slate-400 mt-1'>* stopped early</p>";
+
+  const recent = history.slice(0, 6).reverse();
+  if (recent.length >= 2) {
+    htmlOut += "<h3 class='font-semibold text-indigo-700 mt-3 mb-1'>Recent Trend</h3>";
+    htmlOut += "<p class='text-sm'>Accuracy: " + recent.map(s => s.percent + "%").join(" → ") + "</p>";
+    const avgTimes = recent.map(s => {
+      const secs = s.wordDetails ? Math.round(s.wordDetails.reduce((a,w)=>a+(w.time||0),0)/Math.max(1,s.wordDetails.length)/1000) : "-";
+      return secs + "s";
+    });
+    htmlOut += "<p class='text-sm'>Avg time/word: " + avgTimes.join(" → ") + "</p>";
+  }
+
+  const missCount = {};
+  history.forEach(s => (s.missedWords || []).forEach(w => missCount[w] = (missCount[w]||0)+1));
+  const topMissed = Object.entries(missCount).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  if (topMissed.length) {
+    htmlOut += "<h3 class='font-semibold text-indigo-700 mt-3 mb-1'>Most Missed Words</h3><ul class='text-sm list-disc pl-5'>";
+    topMissed.forEach(([w,c]) => htmlOut += `<li>${w} — missed ${c} time${c>1?'s':''}</li>`);
+    htmlOut += "</ul>";
+  }
+
+  const wordTimeMap = {};
+  history.forEach(s => (s.wordDetails || []).forEach(d => {
+    if (!wordTimeMap[d.word]) wordTimeMap[d.word] = {total:0,count:0};
+    wordTimeMap[d.word].total += d.time||0;
+    wordTimeMap[d.word].count++;
+  }));
+  const slowest = Object.entries(wordTimeMap).map(([w,v])=>({word:w,avg:v.total/v.count})).sort((a,b)=>b.avg-a.avg).slice(0,5);
+  if (slowest.length) {
+    htmlOut += "<h3 class='font-semibold text-indigo-700 mt-3 mb-1'>Top 5 Slowest Words</h3><ul class='text-sm list-disc pl-5'>";
+    slowest.forEach(s => htmlOut += `<li>${s.word} — ${Math.round(s.avg/1000)}s avg</li>`);
+    htmlOut += "</ul>";
+  }
+  analyticsList.innerHTML = htmlOut;
+}
+
+function startDrill() {
+  const history = JSON.parse(localStorage.getItem('wordFlashHistory') || '[]');
+  if (!history.length) { alert("No history yet to drill from."); return; }
+  const missCount = {};
+  const wordTimeMap = {};
+  history.forEach(s => {
+    (s.missedWords || []).forEach(w => missCount[w] = (missCount[w]||0)+1);
+    (s.wordDetails || []).forEach(d => {
+      if (!wordTimeMap[d.word]) wordTimeMap[d.word] = {total:0,count:0};
+      wordTimeMap[d.word].total += d.time||0;
+      wordTimeMap[d.word].count++;
+    });
+  });
+  const topMissed = Object.entries(missCount).sort((a,b)=>b[1]-a[1]).slice(0,5).map(e=>e[0]);
+  const slowest = Object.entries(wordTimeMap).map(([w,v])=>({word:w,avg:v.total/v.count})).sort((a,b)=>b.avg-a.avg).slice(0,5).map(s=>s.word);
+  let drillWords = [...new Set([...topMissed, ...slowest])];
+  if (!drillWords.length) { alert("No words to drill yet."); return; }
+  words = [];
+  drillWords.forEach(w => words.push(w,w,w));
+  currentSetName = "Drill";
+  analytics.classList.add('hidden');
+  reset();
+  setTimeout(() => {
+    sessionStarted = true;
+    startTimer();
+    wordStartTime = Date.now();
+    firstAnswer = false;
+    document.getElementById("startBtn").classList.add("hidden");
+    card.classList.add("ring-4", "ring-orange-300");
+  }, 100);
+}
+
+function buildGroupButtons() {
+  const container = document.getElementById("gradeBtns");
+  container.innerHTML = "";
+  const names = Object.keys(activeLists);
+  names.forEach((name, idx) => {
+    const btn = document.createElement("button");
+    btn.className = "px-4 py-2 rounded-full text-sm font-medium shadow-sm " + (idx===0 ? "bg-indigo-500 text-white" : "bg-white text-indigo-600 border border-indigo-200");
+    btn.textContent = name;
+    btn.addEventListener("click", () => {
+      words = activeLists[name].slice();
+      currentSetName = name;
+      reset();
+      document.querySelectorAll("#gradeBtns button").forEach(b => {
+        b.className = "px-4 py-2 rounded-full text-sm font-medium shadow-sm bg-white text-indigo-600 border border-indigo-200";
+      });
+      btn.className = "px-4 py-2 rounded-full text-sm font-medium shadow-sm bg-indigo-500 text-white";
+    });
+    container.appendChild(btn);
+  });
+  const allBtn = document.createElement("button");
+  allBtn.className = "px-4 py-2 rounded-full text-sm font-medium shadow-sm bg-white text-indigo-600 border border-indigo-200";
+  allBtn.textContent = "All";
+  allBtn.addEventListener("click", () => {
+    words = names.flatMap(n => activeLists[n]);
+    currentSetName = "All Words";
+    reset();
+    document.querySelectorAll("#gradeBtns button").forEach(b => {
+      b.className = "px-4 py-2 rounded-full text-sm font-medium shadow-sm bg-white text-indigo-600 border border-indigo-200";
+    });
+    allBtn.className = "px-4 py-2 rounded-full text-sm font-medium shadow-sm bg-indigo-500 text-white";
+  });
+  container.appendChild(allBtn);
+  const shuffleBtn = document.createElement("button");
+  shuffleBtn.className = "px-4 py-2 rounded-full text-sm font-medium shadow-sm bg-white text-indigo-600 border border-indigo-200";
+  shuffleBtn.textContent = "Shuffle";
+  shuffleBtn.addEventListener("click", () => {
+    for (let j = words.length - 1; j > 0; j--) {
+      const k = Math.floor(Math.random() * (j + 1));
+      [words[j], words[k]] = [words[k], words[j]];
+    }
+    reset();
+  });
+  container.appendChild(shuffleBtn);
+}
+
+// Touch + mouse highlighting
+function handlePointer(clientX, clientY) {
+  card.querySelectorAll(".letter").forEach(span => {
+    const rect = span.getBoundingClientRect();
+    if (clientX >= rect.left - 18 && clientX <= rect.right + 18 &&
+        clientY >= rect.top - 18 && clientY <= rect.bottom + 18) {
+      span.classList.add("highlight");
+      playClick();
+      setTimeout(() => span.classList.remove("highlight"), 350);
+    }
+  });
+  card.querySelectorAll(".chunk").forEach(chunk => {
+    const rect = chunk.getBoundingClientRect();
+    if (clientX >= rect.left - 10 && clientX <= rect.right + 10 &&
+        clientY >= rect.top - 10 && clientY <= rect.bottom + 10) {
+      chunk.classList.add("bg-yellow-100", "rounded-lg");
+      setTimeout(() => chunk.classList.remove("bg-yellow-100", "rounded-lg"), 400);
+    }
+  });
+}
+
+card.addEventListener("touchstart", e => handlePointer(e.touches[0].clientX, e.touches[0].clientY), {passive: true});
+card.addEventListener("touchmove", e => handlePointer(e.touches[0].clientX, e.touches[0].clientY), {passive: true});
+
+let mouseDown = false;
+card.addEventListener("mousedown", e => { mouseDown = true; handlePointer(e.clientX, e.clientY); });
+card.addEventListener("mousemove", e => { if (mouseDown) handlePointer(e.clientX, e.clientY); });
+card.addEventListener("mouseup", () => mouseDown = false);
+card.addEventListener("mouseleave", () => mouseDown = false);
+
+// CSV export
+document.getElementById("exportCsvBtn").addEventListener("click", () => {
+  const history = JSON.parse(localStorage.getItem('wordFlashHistory') || '[]');
+  if (!history.length) { alert("No history to export."); return; }
+  let csv = "Date,Teacher,Student,Set,Correct,Answered,Percent,Time,Stopped Early\n";
+  history.forEach(s => {
+    csv += `"${s.date}","${s.teacher||''}","${s.student||''}","${s.set}",${s.correct},${s.answered},${s.percent},"${s.time}",${s.stoppedEarly}\n`;
+  });
+  const blob = new Blob([csv], {type: "text/csv"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "word-practice-history.csv";
+  a.click();
+});
+
+document.getElementById("missBtn").addEventListener("click", () => { playClick(); answer(false); });
+document.getElementById("correctBtn").addEventListener("click", () => { playClick(); answer(true); });
+document.getElementById("backBtn").addEventListener("click", () => { playClick(); redoPrevious(); });
+document.getElementById("startBtn").addEventListener("click", playClick);
+document.getElementById("stopBtn").addEventListener("click", playClick);
+
+document.getElementById("stopBtn").addEventListener("click", () => finish(true));
+document.getElementById("viewScoresBtn").addEventListener("click", showAnalytics);
+document.getElementById("restartBtn").addEventListener("click", reset);
+document.getElementById("viewAnalyticsBtn").addEventListener("click", showAnalytics);
+document.getElementById("backToPracticeBtn").addEventListener("click", () => {
+  analytics.classList.add('hidden');
+  results.classList.add('hidden');
+  document.querySelector('.bg-white.rounded-3xl.shadow-xl.p-6.w-full.max-w-sm.mb-4').classList.remove('hidden');
+  document.getElementById('startBtn').closest('div').classList.remove('hidden');
+  document.getElementById('gradeBtns').classList.remove('hidden');
+  document.querySelector('p.text-sm').classList.remove('hidden');
+  document.getElementById('stopBtn').classList.remove('hidden');
+  document.querySelector('.flex.gap-4.mb-3').classList.remove('hidden');
+  document.querySelector('.flex.gap-4.text-lg').classList.remove('hidden');
+  document.querySelector('.w-full.max-w-xs').classList.remove('hidden');
+});
+document.getElementById("clearAnalyticsBtn").addEventListener("click", () => {
+  if (confirm("Clear all practice history?")) {
+    localStorage.removeItem('wordFlashHistory');
+    showAnalytics();
+  }
+});
+document.getElementById("drillBtn").addEventListener("click", startDrill);
+
+
+
+
+
+// Manage Lists UI
+const manageModal = document.getElementById("manageModal");
+const manageListSelect = document.getElementById("manageListSelect");
+const manageWords = document.getElementById("manageWords");
+
+function refreshManageSelect() {
+  const lists = loadWordLists();
+  manageListSelect.innerHTML = Object.keys(lists).map(n => `<option value="${n}">${n}</option>`).join("");
+  if (manageListSelect.value) loadListIntoEditor(manageListSelect.value);
+}
+
+function loadListIntoEditor(name) {
+  const lists = loadWordLists();
+  manageWords.value = (lists[name] || []).join("\n");
+}
+
+document.getElementById("manageListsBtn").addEventListener("click", () => {
+  refreshManageSelect();
+  manageModal.classList.remove("hidden");
+});
+
+document.getElementById("closeManageBtn").addEventListener("click", () => {
+  manageModal.classList.add("hidden");
+});
+
+manageListSelect.addEventListener("change", () => loadListIntoEditor(manageListSelect.value));
+
+document.getElementById("saveListBtn").addEventListener("click", () => {
+  const name = manageListSelect.value;
+  if (!name) return;
+  const lists = loadWordLists();
+  lists[name] = manageWords.value.split("\n").map(w => w.trim()).filter(w => w);
+  saveWordLists(lists);
+});
+
+document.getElementById("newListBtn").addEventListener("click", () => {
+  const name = prompt("Name for the new list:");
+  if (!name || !name.trim()) return;
+  const lists = loadWordLists();
+  lists[name.trim()] = [];
+  saveWordLists(lists);
+});
+
+document.getElementById("deleteListBtn").addEventListener("click", () => {
+  const name = manageListSelect.value;
+  if (!name || !confirm("Delete the list '" + name + "'?")) return;
+  const lists = loadWordLists();
+  delete lists[name];
+  saveWordLists(lists);
+});
+
+// Photo OCR
+document.getElementById("takePhotoBtn").addEventListener("click", () => {
+  document.getElementById("photoInput").click();
+});
+document.getElementById("photoInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const status = document.getElementById("ocrStatus");
+  status.textContent = "Reading photo... this may take a moment.";
+  try {
+    const { data: { text } } = await Tesseract.recognize(file, "eng");
+    const words = text.split(/\s+/).map(w => w.replace(/[^a-zA-Z'-]/g, "").toLowerCase()).filter(w => w.length > 1);
+    const unique = [...new Set(words)];
+    if (unique.length) {
+      const name = prompt("Name for this new list from the photo:", "Photo List");
+      if (name && name.trim()) {
+        const lists = loadWordLists();
+        lists[name.trim()] = unique;
+        saveWordLists(lists);
+      }
+    } else {
+      status.textContent = "No words found. Try a clearer photo.";
+    }
+  } catch(err) {
+    status.textContent = "Could not read the photo. Try again.";
+  }
+});
+
+buildGroupButtons();
+show();
+</script>
+</body>
+</html>
