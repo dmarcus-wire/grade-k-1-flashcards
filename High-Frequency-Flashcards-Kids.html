@@ -4,8 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Word Practice</title>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-<link href="https://fonts.cdnfonts.com/css/opendyslexic" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
   @keyframes bounce-in { 0% { transform: scale(0.8); opacity: 0; } 50% { transform: scale(1.05); } 100% { transform: scale(1); opacity: 1; } }
@@ -20,23 +18,6 @@
 
   <h1 class="text-3xl font-bold text-indigo-700 mt-2 mb-1">Word Practice</h1>
   
-  <!-- Teacher tools -->
-  <div class="flex justify-center mb-2">
-    <button id="manageListsBtn" class="bg-slate-600 text-white text-sm px-4 py-1.5 rounded-full shadow-sm">Manage Word Lists</button>
-  </div>
-
-  <!-- Font selector -->
-  <div class="flex justify-center mb-2">
-    <label class="text-slate-600 text-sm mr-2 self-center">Font:</label>
-    <select id="fontSelect" class="border rounded-lg px-2 py-1 bg-white text-sm">
-      <option value="system">Default</option>
-      <option value="dyslexic">Dyslexia-friendly</option>
-      <option value="comic">Comic Sans</option>
-      <option value="arial">Arial</option>
-      <option value="verdana">Verdana</option>
-    </select>
-  </div>
-
   <!-- Teacher & Student selectors -->
   <div class="flex flex-wrap justify-center gap-3 mb-3 text-sm">
     <div class="flex items-center gap-1">
@@ -107,38 +88,6 @@
     </div>
   </div>
 
-<!-- Manage Lists Modal -->
-<div id="manageModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5">
-    <h2 class="text-xl font-bold text-indigo-700 mb-3">Manage Word Lists</h2>
-    
-    <div class="mb-3">
-      <label class="text-sm text-slate-600">Select list:</label>
-      <select id="manageListSelect" class="w-full border rounded-lg px-2 py-1.5 mt-1"></select>
-    </div>
-    
-    <div class="mb-3">
-      <label class="text-sm text-slate-600">Words (one per line, use hyphens for sound breaks):</label>
-      <textarea id="manageWords" class="w-full border rounded-lg px-2 py-1.5 mt-1 h-40 text-sm font-mono"></textarea>
-    </div>
-    
-    <div class="flex flex-wrap gap-2 mb-3">
-      <button id="saveListBtn" class="bg-emerald-500 text-white px-4 py-2 rounded-full text-sm">Save List</button>
-      <button id="newListBtn" class="bg-indigo-500 text-white px-4 py-2 rounded-full text-sm">New List</button>
-      <button id="deleteListBtn" class="bg-rose-500 text-white px-4 py-2 rounded-full text-sm">Delete List</button>
-    </div>
-    
-    <div class="border-t pt-3 mb-3">
-      <label class="text-sm text-slate-600 block mb-1">Create a list from a photo:</label>
-      <button id="takePhotoBtn" class="bg-sky-500 text-white px-4 py-2 rounded-full text-sm">Take Photo</button>
-      <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden">
-      <div id="ocrStatus" class="text-xs text-slate-500 mt-1"></div>
-    </div>
-    
-    <button id="closeManageBtn" class="w-full bg-slate-200 py-2 rounded-full text-sm">Close</button>
-  </div>
-</div>
-
 <script>
 // ============================================
 // WORD LISTS - Easy for teachers to edit
@@ -190,27 +139,9 @@ const wordLists = {
 // END OF WORD LISTS
 // ============================================
 
-// Load saved lists or use defaults
-function loadWordLists() {
-  const saved = localStorage.getItem("customWordLists");
-  if (saved) {
-    try { return JSON.parse(saved); } catch(e) {}
-  }
-  return wordLists;
-}
-function saveWordLists(lists) {
-  localStorage.setItem("customWordLists", JSON.stringify(lists));
-  // Refresh buttons
-  location.reload();
-}
-let activeLists = loadWordLists();
-
 // Simple tactile click sound using Web Audio API
 let audioCtx;
 function playClick() {
-  try {
-    if (navigator.vibrate) navigator.vibrate([40, 20, 40]);
-  } catch(e) {}
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const osc = audioCtx.createOscillator();
@@ -225,38 +156,6 @@ function playClick() {
     osc.start();
     osc.stop(audioCtx.currentTime + 0.08);
   } catch(e) {}
-}
-
-
-// Font switching
-const fontSelect = document.getElementById("fontSelect");
-const savedFont = localStorage.getItem("preferredFont") || "system";
-fontSelect.value = savedFont;
-applyFont(savedFont);
-
-fontSelect.addEventListener("change", () => {
-  applyFont(fontSelect.value);
-  localStorage.setItem("preferredFont", fontSelect.value);
-});
-
-function applyFont(choice) {
-  const card = document.getElementById("card");
-  if (choice === "dyslexic") {
-    card.style.fontFamily = "'OpenDyslexic', sans-serif";
-    card.style.letterSpacing = "0.05em";
-  } else if (choice === "comic") {
-    card.style.fontFamily = "'Comic Sans MS', 'Comic Sans', cursive";
-    card.style.letterSpacing = "normal";
-  } else if (choice === "arial") {
-    card.style.fontFamily = "Arial, Helvetica, sans-serif";
-    card.style.letterSpacing = "normal";
-  } else if (choice === "verdana") {
-    card.style.fontFamily = "Verdana, Geneva, sans-serif";
-    card.style.letterSpacing = "normal";
-  } else {
-    card.style.fontFamily = "";
-    card.style.letterSpacing = "normal";
-  }
 }
 
 // Teacher & Student name management
@@ -301,14 +200,14 @@ setupNameControls("teacher");
 setupNameControls("student");
 
 
-let words = Object.values(activeLists)[0].slice();
+let words = Object.values(wordLists)[0].slice();
 let i = 0;
 let correct = 0;
 let answers = [];
 let wordTimes = [];
 let startTime = null;
 let timerInterval = null;
-let currentSetName = Object.keys(activeLists)[0];
+let currentSetName = Object.keys(wordLists)[0];
 let wordStartTime = null;
 let firstAnswer = true;
 let sessionStarted = false;
@@ -547,13 +446,13 @@ function startDrill() {
 function buildGroupButtons() {
   const container = document.getElementById("gradeBtns");
   container.innerHTML = "";
-  const names = Object.keys(activeLists);
+  const names = Object.keys(wordLists);
   names.forEach((name, idx) => {
     const btn = document.createElement("button");
     btn.className = "px-4 py-2 rounded-full text-sm font-medium shadow-sm " + (idx===0 ? "bg-indigo-500 text-white" : "bg-white text-indigo-600 border border-indigo-200");
     btn.textContent = name;
     btn.addEventListener("click", () => {
-      words = activeLists[name].slice();
+      words = wordLists[name].slice();
       currentSetName = name;
       reset();
       document.querySelectorAll("#gradeBtns button").forEach(b => {
@@ -567,7 +466,7 @@ function buildGroupButtons() {
   allBtn.className = "px-4 py-2 rounded-full text-sm font-medium shadow-sm bg-white text-indigo-600 border border-indigo-200";
   allBtn.textContent = "All";
   allBtn.addEventListener("click", () => {
-    words = names.flatMap(n => activeLists[n]);
+    words = names.flatMap(n => wordLists[n]);
     currentSetName = "All Words";
     reset();
     document.querySelectorAll("#gradeBtns button").forEach(b => {
@@ -589,35 +488,31 @@ function buildGroupButtons() {
   container.appendChild(shuffleBtn);
 }
 
-// Touch + mouse highlighting
-function handlePointer(clientX, clientY) {
+// Touch highlighting
+card.addEventListener("touchstart", handleTouch, {passive: true});
+card.addEventListener("touchmove", handleTouch, {passive: true});
+function handleTouch(e) {
+  const touch = e.touches[0];
+  // Highlight individual letters
   card.querySelectorAll(".letter").forEach(span => {
     const rect = span.getBoundingClientRect();
-    if (clientX >= rect.left - 18 && clientX <= rect.right + 18 &&
-        clientY >= rect.top - 18 && clientY <= rect.bottom + 18) {
+    if (touch.clientX >= rect.left - 18 && touch.clientX <= rect.right + 18 &&
+        touch.clientY >= rect.top - 18 && touch.clientY <= rect.bottom + 18) {
       span.classList.add("highlight");
       playClick();
       setTimeout(() => span.classList.remove("highlight"), 350);
     }
   });
+  // Also lightly highlight the whole sound chunk under the finger
   card.querySelectorAll(".chunk").forEach(chunk => {
     const rect = chunk.getBoundingClientRect();
-    if (clientX >= rect.left - 10 && clientX <= rect.right + 10 &&
-        clientY >= rect.top - 10 && clientY <= rect.bottom + 10) {
+    if (touch.clientX >= rect.left - 10 && touch.clientX <= rect.right + 10 &&
+        touch.clientY >= rect.top - 10 && touch.clientY <= rect.bottom + 10) {
       chunk.classList.add("bg-yellow-100", "rounded-lg");
       setTimeout(() => chunk.classList.remove("bg-yellow-100", "rounded-lg"), 400);
     }
   });
 }
-
-card.addEventListener("touchstart", e => handlePointer(e.touches[0].clientX, e.touches[0].clientY), {passive: true});
-card.addEventListener("touchmove", e => handlePointer(e.touches[0].clientX, e.touches[0].clientY), {passive: true});
-
-let mouseDown = false;
-card.addEventListener("mousedown", e => { mouseDown = true; handlePointer(e.clientX, e.clientY); });
-card.addEventListener("mousemove", e => { if (mouseDown) handlePointer(e.clientX, e.clientY); });
-card.addEventListener("mouseup", () => mouseDown = false);
-card.addEventListener("mouseleave", () => mouseDown = false);
 
 // CSV export
 document.getElementById("exportCsvBtn").addEventListener("click", () => {
@@ -639,7 +534,7 @@ document.getElementById("correctBtn").addEventListener("click", () => { playClic
 document.getElementById("backBtn").addEventListener("click", () => { playClick(); redoPrevious(); });
 document.getElementById("startBtn").addEventListener("click", playClick);
 document.getElementById("stopBtn").addEventListener("click", playClick);
-
+document.getElementById("viewScoresBtn").addEventListener("click", playClick);
 document.getElementById("stopBtn").addEventListener("click", () => finish(true));
 document.getElementById("viewScoresBtn").addEventListener("click", showAnalytics);
 document.getElementById("restartBtn").addEventListener("click", reset);
@@ -663,89 +558,6 @@ document.getElementById("clearAnalyticsBtn").addEventListener("click", () => {
   }
 });
 document.getElementById("drillBtn").addEventListener("click", startDrill);
-
-
-
-
-
-// Manage Lists UI
-const manageModal = document.getElementById("manageModal");
-const manageListSelect = document.getElementById("manageListSelect");
-const manageWords = document.getElementById("manageWords");
-
-function refreshManageSelect() {
-  const lists = loadWordLists();
-  manageListSelect.innerHTML = Object.keys(lists).map(n => `<option value="${n}">${n}</option>`).join("");
-  if (manageListSelect.value) loadListIntoEditor(manageListSelect.value);
-}
-
-function loadListIntoEditor(name) {
-  const lists = loadWordLists();
-  manageWords.value = (lists[name] || []).join("\n");
-}
-
-document.getElementById("manageListsBtn").addEventListener("click", () => {
-  refreshManageSelect();
-  manageModal.classList.remove("hidden");
-});
-
-document.getElementById("closeManageBtn").addEventListener("click", () => {
-  manageModal.classList.add("hidden");
-});
-
-manageListSelect.addEventListener("change", () => loadListIntoEditor(manageListSelect.value));
-
-document.getElementById("saveListBtn").addEventListener("click", () => {
-  const name = manageListSelect.value;
-  if (!name) return;
-  const lists = loadWordLists();
-  lists[name] = manageWords.value.split("\n").map(w => w.trim()).filter(w => w);
-  saveWordLists(lists);
-});
-
-document.getElementById("newListBtn").addEventListener("click", () => {
-  const name = prompt("Name for the new list:");
-  if (!name || !name.trim()) return;
-  const lists = loadWordLists();
-  lists[name.trim()] = [];
-  saveWordLists(lists);
-});
-
-document.getElementById("deleteListBtn").addEventListener("click", () => {
-  const name = manageListSelect.value;
-  if (!name || !confirm("Delete the list '" + name + "'?")) return;
-  const lists = loadWordLists();
-  delete lists[name];
-  saveWordLists(lists);
-});
-
-// Photo OCR
-document.getElementById("takePhotoBtn").addEventListener("click", () => {
-  document.getElementById("photoInput").click();
-});
-document.getElementById("photoInput").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const status = document.getElementById("ocrStatus");
-  status.textContent = "Reading photo... this may take a moment.";
-  try {
-    const { data: { text } } = await Tesseract.recognize(file, "eng");
-    const words = text.split(/\s+/).map(w => w.replace(/[^a-zA-Z'-]/g, "").toLowerCase()).filter(w => w.length > 1);
-    const unique = [...new Set(words)];
-    if (unique.length) {
-      const name = prompt("Name for this new list from the photo:", "Photo List");
-      if (name && name.trim()) {
-        const lists = loadWordLists();
-        lists[name.trim()] = unique;
-        saveWordLists(lists);
-      }
-    } else {
-      status.textContent = "No words found. Try a clearer photo.";
-    }
-  } catch(err) {
-    status.textContent = "Could not read the photo. Try again.";
-  }
-});
 
 buildGroupButtons();
 show();
